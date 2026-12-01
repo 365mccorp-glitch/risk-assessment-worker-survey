@@ -2,17 +2,34 @@ name: Keep Streamlit App Awake
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
-  ping:
+  visit:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Streamlit app (trigger wake-up, then confirm)
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright
         run: |
-          URL="https://risk-assessment-worker-survey-tnyubhgo58tkuvbqwsgvps.streamlit.app/"
-          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
-          curl -sL -A "$UA" -o /dev/null -w "1st hit: %{http_code}\n" "$URL"
-          sleep 60
-          curl -sL -A "$UA" -o /dev/null -w "2nd hit: %{http_code}\n" "$URL"
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Visit Streamlit app with a real browser
+        run: |
+          python - <<'EOF'
+          from playwright.sync_api import sync_playwright
+
+          url = "https://risk-assessment-worker-survey-tnyubhgo58tkuvbqwsgvps.streamlit.app/"
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto(url, timeout=60000, wait_until="networkidle")
+              page.wait_for_timeout(15000)
+              browser.close()
+          EOF
